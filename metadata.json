@@ -1,0 +1,12 @@
+{
+  "name": "MUBA DELIVERY FOOD",
+  "description": "Aplikasi layanan pesan antar makanan MUBA DELIVERY FOOD dengan peta rute Geoapify & OpenFreeMap live, halaman Customer & Driver, serta Chat dan Video Call di dalam aplikasi.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

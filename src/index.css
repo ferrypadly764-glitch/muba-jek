@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-tosca-50: #f0fdfa;
+  --color-tosca-100: #ccfbf1;
+  --color-tosca-200: #99f6e4;
+  --color-tosca-500: #14b8a6;
+  --color-tosca-600: #0d9488;
+  --color-tosca-700: #0f766e;
+  --color-tosca-800: #115e59;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+div:has(> label[for='food-address-save-input']) {
+  display: none;
+}

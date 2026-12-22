@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d9488" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="MUBA FOOD" />
+    <title>MUBA DELIVERY FOOD — Layanan Pesan Antar Makanan &amp; Minuman</title>
+    <link
+      rel="canonical"
+      href="https://ais-pre-zh4xl3udey2optdkglnr5h-615266025705.asia-southeast1.run.app"
+    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link
+      rel="icon"
+      type="image/jpeg"
+      href="/assets/aistudio/Black_Retro_Motorcycle_Circle_Logo__2__74aedb3d.jpg"
+    />
+    <meta
+      name="description"
+      content="Aplikasi layanan pesan antar makanan MUBA DELIVERY FOOD dengan peta rute Geoapify &amp; OpenFreeMap live, halaman Customer &amp; Driver, serta Chat dan Video Call di dalam aplikasi."
+    />
+    <meta
+      property="og:url"
+      content="https://ais-pre-zh4xl3udey2optdkglnr5h-615266025705.asia-southeast1.run.app"
+    />
+    <meta property="og:title" content="MUBA DELIVERY FOOD — Layanan Pesan Antar Makanan &amp; Minuman" />
+    <meta
+      property="og:description"
+      content="Aplikasi layanan pesan antar makanan MUBA DELIVERY FOOD dengan peta rute Geoapify &amp; OpenFreeMap live, halaman Customer &amp; Driver, serta Chat dan Video Call di dalam aplikasi."
+    />
+    <meta
+      property="og:image"
+      content="/assets/aistudio/Black_Retro_Motorcycle_Circle_Logo__2__74aedb3d.jpg"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function() {
+        // Gracefully ignore Vite HMR WebSocket closing errors in iframe dev environments
+        const origConsoleError = console.error;
+        console.error = function(...args) {
+          if (args.some(arg => arg && (/websocket/i.test(String(arg)) || (arg.message && /websocket/i.test(String(arg.message)))))) {
+            return;
+          }
+          origConsoleError.apply(console, args);
+        };
+        window.addEventListener('error', function(e) {
+          if (e && e.message && /websocket/i.test(e.message)) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          if (e && e.reason && /websocket/i.test(String(e.reason))) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+      })();
+    </script>
+  </head>
+  <body class="bg-white text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

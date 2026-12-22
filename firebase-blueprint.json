@@ -1,0 +1,1690 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Profil customer & preferensi pengguna (users = customers).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nama": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "noHp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "alamat": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "vibrateEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "soundEnabled", "vibrateEnabled", "createdAt", "updatedAt"]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Alamat tersimpan milik pengguna untuk pickup, makanan, atau pengantaran.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["pickup", "food", "dropoff"]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "landmark": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "kind", "name", "address", "lat", "lng", "createdAt"]
+    },
+    "DriverAccount": {
+      "title": "DriverAccount",
+      "description": "Data akun & lokasi GPS real-time (lat, lng) Driver MUBA DELIVERY FOOD + GoRide.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "birthPlace": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "noHp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "normalizedPhone": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]+$"
+        },
+        "vehicleName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "vehicleColor": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "plateNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "motorPhotoUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "selfiePhotoUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "simCPhotoUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "online", "offline"]
+        },
+        "isApproved": {
+          "type": "boolean"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["driver"]
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "walletBalance": {
+          "type": "number"
+        },
+        "todayEarnings": {
+          "type": "number"
+        },
+        "weekEarnings": {
+          "type": "number"
+        },
+        "totalDelivered": {
+          "type": "number"
+        },
+        "lastWithdrawalAmount": {
+          "type": "number"
+        },
+        "lastWithdrawalBank": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lastWithdrawalAccount": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastWithdrawalAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "activePackage": {
+          "type": "string",
+          "enum": ["", "GEMINI", "HEMAT", "MUBA", "PRIORITAS"]
+        },
+        "packageStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "active", "rejected", "expired"]
+        },
+        "packageActivatedAtMs": {
+          "type": "number"
+        },
+        "packageExpiredAtMs": {
+          "type": "number"
+        },
+        "goOnlineUnlocked": {
+          "type": "boolean"
+        },
+        "goOnlineExpiresAt": {
+          "type": "number"
+        },
+        "adminApprovedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "adminApprovedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "driverQrisImageUrl": {"type": "string", "maxLength": 2048},
+        "driverQrisOwnerName": {"type": "string", "maxLength": 120},
+        "driverQrisUpdatedAt": {"type": "string", "format": "date-time"},
+        "danaNumber": {"type": "string", "maxLength": 40},
+        "danaOwnerName": {"type": "string", "maxLength": 120},
+        "danaUpdatedAt": {"type": "string", "format": "date-time"},
+        "ovoNumber": {"type": "string", "maxLength": 40},
+        "ovoOwnerName": {"type": "string", "maxLength": 120},
+        "ovoUpdatedAt": {"type": "string", "format": "date-time"},
+        "gopayNumber": {"type": "string", "maxLength": 40},
+        "gopayOwnerName": {"type": "string", "maxLength": 120},
+        "gopayUpdatedAt": {"type": "string", "format": "date-time"},
+        "shopeepayNumber": {"type": "string", "maxLength": 40},
+        "shopeepayOwnerName": {"type": "string", "maxLength": 120},
+        "shopeepayUpdatedAt": {"type": "string", "format": "date-time"},
+        "linkajaNumber": {"type": "string", "maxLength": 40},
+        "linkajaOwnerName": {"type": "string", "maxLength": 120},
+        "linkajaUpdatedAt": {"type": "string", "format": "date-time"},
+        "kasproNumber": {"type": "string", "maxLength": 40},
+        "kasproOwnerName": {"type": "string", "maxLength": 120},
+        "kasproUpdatedAt": {"type": "string", "format": "date-time"},
+        "sakukuNumber": {"type": "string", "maxLength": 40},
+        "sakukuOwnerName": {"type": "string", "maxLength": 120},
+        "sakukuUpdatedAt": {"type": "string", "format": "date-time"},
+        "dokuNumber": {"type": "string", "maxLength": 40},
+        "dokuOwnerName": {"type": "string", "maxLength": 120},
+        "dokuUpdatedAt": {"type": "string", "format": "date-time"},
+        "isakuNumber": {"type": "string", "maxLength": 40},
+        "isakuOwnerName": {"type": "string", "maxLength": 120},
+        "isakuUpdatedAt": {"type": "string", "format": "date-time"},
+        "jagoNumber": {"type": "string", "maxLength": 40},
+        "jagoOwnerName": {"type": "string", "maxLength": 120},
+        "jagoUpdatedAt": {"type": "string", "format": "date-time"},
+        "brimoNumber": {"type": "string", "maxLength": 40},
+        "brimoOwnerName": {"type": "string", "maxLength": 120},
+        "brimoUpdatedAt": {"type": "string", "format": "date-time"},
+        "bcaNumber": {"type": "string", "maxLength": 40},
+        "bcaOwnerName": {"type": "string", "maxLength": 120},
+        "bcaUpdatedAt": {"type": "string", "format": "date-time"},
+        "seabankNumber": {"type": "string", "maxLength": 40},
+        "seabankOwnerName": {"type": "string", "maxLength": 120},
+        "seabankUpdatedAt": {"type": "string", "format": "date-time"},
+        "bluNumber": {"type": "string", "maxLength": 40},
+        "bluOwnerName": {"type": "string", "maxLength": 120},
+        "bluUpdatedAt": {"type": "string", "format": "date-time"},
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "birthPlace",
+        "birthDate",
+        "email",
+        "phone",
+        "normalizedPhone",
+        "vehicleName",
+        "vehicleColor",
+        "plateNumber",
+        "motorPhotoUrl",
+        "selfiePhotoUrl",
+        "pinHash",
+        "status",
+        "isApproved",
+        "role",
+        "isOnline",
+        "rating",
+        "walletBalance",
+        "todayEarnings",
+        "weekEarnings",
+        "totalDelivered",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar pengguna admin yang terverifikasi PIN Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "verifiedPinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "verifiedPinHash", "createdAt"]
+    },
+    "AdminSettings": {
+      "title": "AdminSettings",
+      "description": "Pengaturan PIN Admin MUBA DELIVERY FOOD.",
+      "type": "object",
+      "properties": {
+        "adminPinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminPinHash", "updatedByUid", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Item menu resmi dari 2 resto terverifikasi (Amoeba Resto & Coffee dan Infinity Chicken).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "warungId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "restaurantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "restaurantAddress": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "restaurantCoords": {
+          "type": "object"
+        },
+        "restaurantPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "restaurantIg": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "prepTimeMinutes": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "merchantAddress": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "merchantWA": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "bookChapter": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "bookFilter": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "bookFilters": {
+          "type": "array"
+        },
+        "bookResto": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "warungId",
+        "name",
+        "restaurantName",
+        "restaurantAddress",
+        "restaurantCoords",
+        "category",
+        "price",
+        "stock",
+        "prepTimeMinutes",
+        "rating",
+        "description",
+        "imageUrl",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "Merchant": {
+      "title": "Merchant",
+      "description": "2 resto resmi Buku Menu Digital (Amoeba Resto & Coffee dan Infinity Chicken).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["Amoeba Resto & Coffee", "Infinity Chicken"]
+        },
+        "warungId": {
+          "type": "string",
+          "enum": ["warung-amoeba-sekayu", "warung-infinity-sekayu"]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ig": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "coords": {
+          "type": "object"
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
+        "categoryLabel": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "warungId",
+        "name",
+        "address",
+        "phone",
+        "ig",
+        "coords",
+        "isOpen",
+        "isVerified",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "MerchantMenuItem": {
+      "title": "MerchantMenuItem",
+      "description": "Item menu Buku Menu Digital tersimpan di merchants/{merchantId}/menus.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "warungId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "restaurantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "restaurantAddress": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "restaurantCoords": {
+          "type": "object"
+        },
+        "restaurantPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "restaurantIg": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "foodCategory": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "stock": {
+          "type": "number"
+        },
+        "prepTimeMinutes": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "bookChapter": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "bookFilter": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "bookFilters": {
+          "type": "array"
+        },
+        "bookResto": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "merchantAddress": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "merchantWA": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "warungId",
+        "name",
+        "category",
+        "price",
+        "photoURL",
+        "isAvailable",
+        "restaurantName",
+        "restaurantAddress",
+        "restaurantCoords",
+        "foodCategory",
+        "stock",
+        "prepTimeMinutes",
+        "rating",
+        "description",
+        "imageUrl",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan Customer yang disinkronkan real-time antara Customer dan Driver.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "driverUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "driverId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "warungId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFeeEstimate": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "totalEstimate": {
+          "type": "number"
+        },
+        "totalHarga": {
+          "type": "number"
+        },
+        "ongkir": {
+          "type": "number"
+        },
+        "pickupLocation": {
+          "type": "object"
+        },
+        "dropoffLocation": {
+          "type": "object"
+        },
+        "restoLat": {"type": "number"},
+        "restoLng": {"type": "number"},
+        "customerLat": {"type": "number"},
+        "customerLng": {"type": "number"},
+        "status": {
+          "type": "string",
+          "enum": [
+            "MENUNGGU_DRIVER",
+            "DIPESAN",
+            "MENUJU_RESTO",
+            "SUDAH_DI_WARUNG",
+            "SUDAH_AMBIL_PESANAN",
+            "SEDANG_DI_JALAN",
+            "DISIAPKAN",
+            "DIANTAR",
+            "PEMBAYARAN_BERHASIL",
+            "SAMPAI",
+            "DITOLAK"
+          ]
+        },
+        "warungConfirmed": {
+          "type": "boolean"
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "driverAccepted": {
+          "type": "boolean"
+        },
+        "driverName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "driverFullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "driverVehicleName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "driverVehicleColor": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "driverPlate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "driverPhotoUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "driverMotorPhotoUrl": {
+          "type": "string",
+          "maxLength": 110000
+        },
+        "driverPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "driverBirthPlace": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "driverBirthDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "driverEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "driverRating": {
+          "type": "number"
+        },
+        "etaMinutes": {
+          "type": "number"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "jarak": {
+          "type": "number"
+        },
+        "metodeBayar": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentMethodLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "paymentMethodSavedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paymentConfirmed": {
+          "type": "boolean"
+        },
+        "paidAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "acceptedAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "customerRating": {
+          "type": "number"
+        },
+        "customerReview": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "patokanWarungDetail": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "patokanWarungDetailUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "patokanAlamatPemesananDetail": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "patokanAlamatPemesananDetailUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "priorityOnly": {
+          "type": "boolean"
+        },
+        "dispatchMode": {
+          "type": "string",
+          "enum": ["NORMAL", "PRIORITAS_ONLY"]
+        },
+        "targetPriorityUids": {
+          "type": "array"
+        },
+        "driverLat": {"type": "number"},
+        "driverLng": {"type": "number"},
+        "driverStatus": {"type": "string", "maxLength": 40},
+        "lastLocationAt": {"type": "string", "format": "date-time"},
+        "driverAcceptedAt": {"type": "string", "format": "date-time"},
+        "driverStartedAt": {"type": "string", "format": "date-time"},
+        "driverCompletedAt": {"type": "string", "format": "date-time"},
+        "lastDriverAction": {"type": "string", "maxLength": 60},
+        "lastDriverActionAt": {"type": "string", "format": "date-time"},
+        "lastPaymentAction": {"type": "string", "maxLength": 60},
+        "lastPaymentClickAt": {"type": "string", "format": "date-time"},
+        "paymentLinkStatus": {"type": "string", "maxLength": 40},
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "customerUid",
+        "driverUid",
+        "warungId",
+        "customerName",
+        "items",
+        "subtotal",
+        "deliveryFeeEstimate",
+        "discountAmount",
+        "totalEstimate",
+        "pickupLocation",
+        "dropoffLocation",
+        "status",
+        "createdAtLabel",
+        "dateLabel",
+        "driverAccepted",
+        "driverName",
+        "driverPlate",
+        "driverRating",
+        "etaMinutes",
+        "distanceKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Pesan chat real-time antara Customer dan Driver untuk satu order.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["CUSTOMER", "DRIVER", "WARUNG"]
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "timestampLabel": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "senderUid", "senderRole", "senderName", "text", "timestampLabel", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Notifikasi real-time untuk Customer, Driver, atau Pemilik Warung.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "timestampLabel": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["order", "promo", "warung", "driver"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "recipientUid", "title", "message", "timestampLabel", "read", "category", "createdAt"]
+    },
+    "GoRideBooking": {
+      "title": "GoRideBooking",
+      "description": "Pemesanan ojek motor Go Ride real-time.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "driverUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pickupLocation": {
+          "type": "object"
+        },
+        "dropoffLocation": {
+          "type": "object"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "fareEstimate": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["MENUNGGU_DRIVER", "DIPESAN", "DIANTAR", "SAMPAI", "DITOLAK"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "customerUid",
+        "driverUid",
+        "customerName",
+        "pickupLocation",
+        "dropoffLocation",
+        "distanceKm",
+        "fareEstimate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CallSignal": {
+      "title": "CallSignal",
+      "description": "Signaling WebRTC peer-to-peer (offer, answer, ICE candidates) untuk Video/Voice Call pada order aktif.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callSessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callerRole": {
+          "type": "string",
+          "enum": ["CUSTOMER", "DRIVER"]
+        },
+        "callerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "calleeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callType": {
+          "type": "string",
+          "enum": ["video", "voice"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ringing", "connected", "ended"]
+        },
+        "offerType": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "offerSdp": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "callerCandidatesJson": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "answerType": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "answerSdp": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "calleeCandidatesJson": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "endedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orderId",
+        "callSessionId",
+        "callerUid",
+        "callerRole",
+        "callerName",
+        "calleeUid",
+        "callType",
+        "status",
+        "offerType",
+        "offerSdp",
+        "callerCandidatesJson",
+        "answerType",
+        "answerSdp",
+        "calleeCandidatesJson",
+        "endedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppShareConfig": {
+      "title": "AppShareConfig",
+      "description": "Konfigurasi real-time canonical URL, teks promosi, dan total klik bagikan / install PWA.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "canonicalUrl": {"type": "string", "maxLength": 300},
+        "publicShareUrl": {"type": "string", "maxLength": 300},
+        "socialShareUrl": {"type": "string", "maxLength": 300},
+        "publicLinkLabel": {"type": "string", "maxLength": 150},
+        "socialLinkLabel": {"type": "string", "maxLength": 150},
+        "promoTemplate": {"type": "string", "maxLength": 500},
+        "publicShareCount": {"type": "number"},
+        "socialShareCount": {"type": "number"},
+        "pwaInstallCount": {"type": "number"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "id",
+        "canonicalUrl",
+        "publicLinkLabel",
+        "socialLinkLabel",
+        "promoTemplate",
+        "publicShareCount",
+        "socialShareCount",
+        "pwaInstallCount",
+        "updatedAt"
+      ]
+    },
+    "AppShareEvent": {
+      "title": "AppShareEvent",
+      "description": "Riwayat install PWA dan pembagian link public / sosial media per user dan driver.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "uid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "userRole": {"type": "string", "enum": ["CUSTOMER", "DRIVER"]},
+        "userName": {"type": "string", "maxLength": 120},
+        "eventType": {"type": "string", "enum": ["pwa_install", "public_share", "social_share"]},
+        "channel": {"type": "string", "maxLength": 40},
+        "sharedUrl": {"type": "string", "maxLength": 300},
+        "promoText": {"type": "string", "maxLength": 600},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "id",
+        "uid",
+        "userRole",
+        "userName",
+        "eventType",
+        "channel",
+        "sharedUrl",
+        "promoText",
+        "createdAt"
+      ]
+    },
+    "DriverFinanceProfile": {
+      "title": "DriverFinanceProfile",
+      "description": "Data rekening bank dan e-wallet milik driver untuk keperluan transaksi online Muba Delivery Food.",
+      "type": "object",
+      "properties": {
+        "driverUid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "fullName": {"type": "string", "maxLength": 120},
+        "phone": {"type": "string", "maxLength": 30},
+        "email": {"type": "string", "maxLength": 160},
+        "bankName": {"type": "string", "maxLength": 80},
+        "bankAccountNumber": {"type": "string", "maxLength": 60},
+        "bankAccountHolder": {"type": "string", "maxLength": 120},
+        "ewalletName": {"type": "string", "maxLength": 80},
+        "ewalletNumber": {"type": "string", "maxLength": 60},
+        "ewalletHolder": {"type": "string", "maxLength": 120},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "driverUid",
+        "fullName",
+        "phone",
+        "email",
+        "bankName",
+        "bankAccountNumber",
+        "bankAccountHolder",
+        "ewalletName",
+        "ewalletNumber",
+        "ewalletHolder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DriverWalletRequest": {
+      "title": "DriverWalletRequest",
+      "description": "Permintaan dan status ACC Admin untuk Top Up saldo dan Tarik Tunai saldo driver.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverUid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverName": {"type": "string", "maxLength": 120},
+        "driverPhone": {"type": "string", "maxLength": 30},
+        "driverEmail": {"type": "string", "maxLength": 160},
+        "type": {"type": "string", "enum": ["topup", "withdraw"]},
+        "amount": {"type": "number"},
+        "bankName": {"type": "string", "maxLength": 80},
+        "bankAccountNumber": {"type": "string", "maxLength": 60},
+        "bankAccountHolder": {"type": "string", "maxLength": 120},
+        "ewalletName": {"type": "string", "maxLength": 80},
+        "ewalletNumber": {"type": "string", "maxLength": 60},
+        "ewalletHolder": {"type": "string", "maxLength": 120},
+        "status": {"type": "string", "enum": ["pending", "approved"]},
+        "balanceApplied": {"type": "boolean"},
+        "approvedByUid": {"type": "string", "maxLength": 128},
+        "approvedAtMs": {"type": "number"},
+        "approvedAtLabel": {"type": "string", "maxLength": 60},
+        "createdAtLabel": {"type": "string", "maxLength": 40},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "id",
+        "driverUid",
+        "driverName",
+        "driverPhone",
+        "driverEmail",
+        "type",
+        "amount",
+        "bankName",
+        "bankAccountNumber",
+        "bankAccountHolder",
+        "ewalletName",
+        "ewalletNumber",
+        "ewalletHolder",
+        "status",
+        "balanceApplied",
+        "approvedByUid",
+        "approvedAtMs",
+        "approvedAtLabel",
+        "createdAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentNumbersSettings": {
+      "title": "PaymentNumbersSettings",
+      "description": "Nomor pembayaran resmi Admin (DANA, BRI, KASPRO, Bank JAGO) untuk Top Up Paket Driver.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "enum": ["payment_numbers"]},
+        "dana": {"type": "string", "maxLength": 60},
+        "bri": {"type": "string", "maxLength": 60},
+        "kaspro": {"type": "string", "maxLength": 60},
+        "jago": {"type": "string", "maxLength": 60},
+        "updatedByUid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "updatedAtLabel": {"type": "string", "maxLength": 60},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["id", "dana", "bri", "kaspro", "jago", "updatedByUid", "updatedAtLabel", "updatedAt"]
+    },
+    "DriverTopupProof": {
+      "title": "DriverTopupProof",
+      "description": "Bukti transfer Top Up Paket Langganan Driver yang disimpan ke Firebase Storage dan diverifikasi Admin.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverUid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverName": {"type": "string", "maxLength": 120},
+        "driverPhone": {"type": "string", "maxLength": 30},
+        "driverPlate": {"type": "string", "maxLength": 30},
+        "packageId": {"type": "string", "enum": ["GEMINI", "HEMAT", "MUBA", "PRIORITAS"]},
+        "packageName": {"type": "string", "maxLength": 60},
+        "packagePrice": {"type": "number"},
+        "durationHours": {"type": "number"},
+        "paymentMethod": {"type": "string", "enum": ["DANA", "BRI", "KASPRO", "JAGO"]},
+        "targetNumberSnapshot": {"type": "string", "maxLength": 60},
+        "proofUrl": {"type": "string", "maxLength": 2048},
+        "proofStoragePath": {"type": "string", "maxLength": 300},
+        "proofFileName": {"type": "string", "maxLength": 180},
+        "proofMimeType": {"type": "string", "maxLength": 80},
+        "status": {"type": "string", "enum": ["MENUNGGU_PERSETUJUAN_ADMIN", "DISETUJUI", "DITOLAK"]},
+        "adminNote": {"type": "string", "maxLength": 300},
+        "reviewedByUid": {"type": "string", "maxLength": 128},
+        "reviewedAtMs": {"type": "number"},
+        "reviewedAtLabel": {"type": "string", "maxLength": 60},
+        "createdAtMs": {"type": "number"},
+        "createdAtLabel": {"type": "string", "maxLength": 60},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "id", "driverUid", "driverName", "driverPhone", "driverPlate",
+        "packageId", "packageName", "packagePrice", "durationHours",
+        "paymentMethod", "targetNumberSnapshot", "proofUrl", "proofStoragePath",
+        "proofFileName", "proofMimeType", "status", "adminNote",
+        "reviewedByUid", "reviewedAtMs", "reviewedAtLabel",
+        "createdAtMs", "createdAtLabel", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Log aktivitas real-time pesanan Customer, bukti transfer Driver, dan persetujuan Admin.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "type": {"type": "string", "enum": ["ORDER_CREATED", "TOPUP_PROOF_UPLOADED", "TOPUP_APPROVED", "TOPUP_REJECTED", "PAYMENT_NUMBERS_UPDATED"]},
+        "actorUid": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "actorName": {"type": "string", "maxLength": 120},
+        "title": {"type": "string", "maxLength": 150},
+        "description": {"type": "string", "maxLength": 500},
+        "relatedOrderId": {"type": "string", "maxLength": 128},
+        "relatedProofId": {"type": "string", "maxLength": 128},
+        "createdAtMs": {"type": "number"},
+        "createdAtLabel": {"type": "string", "maxLength": 60},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "id", "type", "actorUid", "actorName", "title", "description",
+        "createdAtMs", "createdAtLabel", "createdAt"
+      ]
+    },
+    "DriverLocation": {
+      "title": "DriverLocation",
+      "description": "Posisi GPS real-time driver yang aktif mengantar pesanan.",
+      "type": "object",
+      "properties": {
+        "orderId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "lat": {"type": "number"},
+        "lng": {"type": "number"},
+        "speed": {"type": "number"},
+        "heading": {"type": "number"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["orderId", "driverId", "lat", "lng", "updatedAt"]
+    },
+    "TrackingClick": {
+      "title": "TrackingClick",
+      "description": "Log interaksi customer pada halaman lacak GPS full layar.",
+      "type": "object",
+      "properties": {
+        "orderId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "customerId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverId": {"type": "string", "maxLength": 128},
+        "action": {"type": "string", "enum": ["open_tracking", "click_open_google_maps", "click_call_driver"]},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["orderId", "customerId", "driverId", "action", "createdAt"]
+    },
+    "DriverActivity": {
+      "title": "DriverActivity",
+      "description": "Log aktivitas pengantaran dan GPS driver.",
+      "type": "object",
+      "properties": {
+        "orderId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "driverName": {"type": "string", "maxLength": 120},
+        "driverPhone": {"type": "string", "maxLength": 30},
+        "action": {
+          "type": "string",
+          "enum": [
+            "driver_accept_order", "driver_open_maps", "driver_open_waze",
+            "driver_start_delivery", "driver_start_gps", "driver_complete_delivery",
+            "driver_stop_gps", "driver_cancel_order"
+          ]
+        },
+        "paymentMethod": {"type": "string", "maxLength": 80},
+        "distanceKm": {"type": "number"},
+        "deliveryFee": {"type": "number"},
+        "totalAmount": {"type": "number"},
+        "pickupLat": {"type": "number"},
+        "pickupLng": {"type": "number"},
+        "dropoffLat": {"type": "number"},
+        "dropoffLng": {"type": "number"},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "orderId", "driverId", "driverName", "driverPhone", "action",
+        "paymentMethod", "distanceKm", "deliveryFee", "totalAmount",
+        "pickupLat", "pickupLng", "dropoffLat", "dropoffLng", "createdAt"
+      ]
+    },
+    "PaymentLinkClick": {
+      "title": "PaymentLinkClick",
+      "description": "Log klik metode pembayaran deep link customer.",
+      "type": "object",
+      "properties": {
+        "orderId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "userId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "paymentMethod": {"type": "string", "maxLength": 40},
+        "action": {"type": "string", "maxLength": 60},
+        "deepLinkUrl": {"type": "string", "maxLength": 500},
+        "userAgent": {"type": "string", "maxLength": 500},
+        "device": {"type": "string", "enum": ["Mobile", "Desktop"]},
+        "status": {"type": "string", "maxLength": 30},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["orderId", "userId", "paymentMethod", "action", "deepLinkUrl", "userAgent", "device", "status", "createdAt"]
+    },
+    "DriverDeepLinkClick": {
+      "title": "DriverDeepLinkClick",
+      "description": "Log klik deep link aplikasi driver (DANA, Jago, BRImo, KasPro, Google Maps, Waze).",
+      "type": "object",
+      "properties": {
+        "driverId": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "orderId": {"type": ["string", "null"], "maxLength": 128},
+        "action": {
+          "type": "string",
+          "enum": [
+            "click_dana_app", "click_jago_app", "click_brimo_app",
+            "click_nav_pickup", "click_nav_dropoff", "click_kaspro_app"
+          ]
+        },
+        "platform": {"type": "string", "maxLength": 500},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["driverId", "orderId", "action", "platform", "createdAt"]
+    },
+    "GuideBookContent": {
+      "title": "GuideBookContent",
+      "description": "Konten real-time Buku Panduan & Peringatan MUBA Delivery Food pada checkout customer.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "enum": ["guide_book"]},
+        "title": {"type": "string", "maxLength": 200},
+        "coverImageUrl": {"type": "string", "maxLength": 4096},
+        "contentText": {"type": "string", "maxLength": 5000},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["id", "title", "coverImageUrl", "contentText", "updatedAt"]
+    },
+    "AdminServer2Record": {
+      "title": "AdminServer2Record",
+      "description": "Dokumen akses Admin Server 2 (verifikasi foto gudang ojek-online-sekayu & buka/kunci Go Online driver).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "verifiedCredentialHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "verifiedCredentialHash", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {"$ref": "#/entities/UserPreferences"},
+      "description": "Profil customer & preferensi user (users = customers)."
+    },
+    "/users/{userId}/savedAddresses/{addrId}": {
+      "schema": {"$ref": "#/entities/SavedAddress"},
+      "description": "Daftar alamat tersimpan milik user."
+    },
+    "/drivers/{driverUid}": {
+      "schema": {"$ref": "#/entities/DriverAccount"},
+      "description": "Akun driver & lokasi GPS real-time (lat & lng langsung di dokumen drivers)."
+    },
+    "/admins/{uid}": {
+      "schema": {"$ref": "#/entities/AdminRecord"},
+      "description": "Dokumen akses admin terverifikasi."
+    },
+    "/admins_server2/{uid}": {
+      "schema": {"$ref": "#/entities/AdminServer2Record"},
+      "description": "Dokumen akses Admin Server 2 terverifikasi."
+    },
+    "/settings/{settingId}": {
+      "schema": {"$ref": "#/entities/AdminSettings"},
+      "description": "Pengaturan PIN Admin MUBA DELIVERY FOOD."
+    },
+    "/app_settings/{settingId}": {
+      "schema": {"$ref": "#/entities/PaymentNumbersSettings"},
+      "description": "Pengaturan nomor pembayaran Admin (DANA, BRI, KASPRO, JAGO) secara real-time."
+    },
+    "/menus/{menuId}": {
+      "schema": {"$ref": "#/entities/MenuItem"},
+      "description": "Menu resmi dari 2 resto terverifikasi (Amoeba Resto & Coffee dan Infinity Chicken)."
+    },
+    "/merchants/{merchantId}": {
+      "schema": {"$ref": "#/entities/Merchant"},
+      "description": "2 resto resmi (Amoeba Resto & Coffee & Infinity Chicken)."
+    },
+    "/merchants/{merchantId}/menus/{menuId}": {
+      "schema": {"$ref": "#/entities/MerchantMenuItem"},
+      "description": "Katalog lengkap menu Buku Menu Digital pada 2 merchant resmi."
+    },
+    "/orders/{orderId}": {
+      "schema": {"$ref": "#/entities/Order"},
+      "description": "Order makanan real-time MUBA DELIVERY FOOD."
+    },
+    "/orders/{orderId}/messages/{messageId}": {
+      "schema": {"$ref": "#/entities/ChatMessage"},
+      "description": "Chat subcollection real-time per pesanan."
+    },
+    "/orders/{orderId}/calls/{callId}": {
+      "schema": {"$ref": "#/entities/CallSignal"},
+      "description": "Subkoleksi signaling WebRTC peer-to-peer untuk Video/Voice Call pada order aktif."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {"$ref": "#/entities/NotificationItem"},
+      "description": "Notifikasi real-time pengguna."
+    },
+    "/goride/{rideId}": {
+      "schema": {"$ref": "#/entities/GoRideBooking"},
+      "description": "Koleksi ojek motor GoRide real-time."
+    },
+    "/appShareConfig/{docId}": {
+      "schema": {"$ref": "#/entities/AppShareConfig"},
+      "description": "Konfigurasi link utama & jumlah klik bagikan / install PWA real-time."
+    },
+    "/appShareConfig/{docId}/events/{eventId}": {
+      "schema": {"$ref": "#/entities/AppShareEvent"},
+      "description": "Riwayat siapa yang membagikan link atau menginstall PWA."
+    },
+    "/driverFinanceProfiles/{driverUid}": {
+      "schema": {"$ref": "#/entities/DriverFinanceProfile"},
+      "description": "Data rekening bank dan e-wallet milik driver terdaftar."
+    },
+    "/driverWalletRequests/{requestId}": {
+      "schema": {"$ref": "#/entities/DriverWalletRequest"},
+      "description": "Permintaan Top Up dan Tarik Tunai driver beserta status ACC Admin."
+    },
+    "/driver_topup_proofs/{proofId}": {
+      "schema": {"$ref": "#/entities/DriverTopupProof"},
+      "description": "Bukti transfer Top Up Paket Langganan Driver yang diverifikasi Admin Utama."
+    },
+    "/admin_activities/{activityId}": {
+      "schema": {"$ref": "#/entities/AdminActivityLog"},
+      "description": "Feed aktivitas real-time halaman Admin Utama."
+    },
+    "/driverLocations/{driverId}": {
+      "schema": {"$ref": "#/entities/DriverLocation"},
+      "description": "Koordinat GPS real-time driver yang sedang mengantar pesanan."
+    },
+    "/tracking_clicks/{clickId}": {
+      "schema": {"$ref": "#/entities/TrackingClick"},
+      "description": "Log klik fitur tracking full layar customer."
+    },
+    "/driver_activities/{activityId}": {
+      "schema": {"$ref": "#/entities/DriverActivity"},
+      "description": "Log aktivitas pengantaran dan pelacakan GPS driver."
+    },
+    "/payment_link_clicks/{clickId}": {
+      "schema": {"$ref": "#/entities/PaymentLinkClick"},
+      "description": "Log klik metode pembayaran deep link."
+    },
+    "/driver_deeplink_clicks/{clickId}": {
+      "schema": {"$ref": "#/entities/DriverDeepLinkClick"},
+      "description": "Log klik deep link aplikasi & navigasi driver real-time."
+    },
+    "/app_content/{docId}": {
+      "schema": {"$ref": "#/entities/GuideBookContent"},
+      "description": "Konten Buku Panduan & Peringatan real-time di halaman customer."
+    }
+  }
+}

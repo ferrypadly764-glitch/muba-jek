@@ -203,40 +203,6 @@ async function createApp() {
   app.disable('x-powered-by');
   app.use(express.json({limit: '256kb'}));
 
-  const ASSET_LINKS_FALLBACK = JSON.stringify(
-    [
-      {
-        relation: ['delegate_permission/common.handle_all_urls'],
-        target: {
-          namespace: 'android_app',
-          package_name: 'app.vercel.muba_food.twa',
-          sha256_cert_fingerprints: [
-            '44:5C:CA:D7:BB:F2:07:5D:8B:75:75:AD:A0:86:D8:52:34:0C:CB:BB:0E:34:33:A9:87:C9:FB:50:0C:34:39:F8',
-          ],
-        },
-      },
-    ],
-    null,
-    2,
-  );
-
-  app.get('/.well-known/assetlinks.json', (_req, res) => {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    const candidates = [
-      path.resolve(__dirname, 'public/.well-known/assetlinks.json'),
-      path.resolve(__dirname, 'dist/.well-known/assetlinks.json'),
-    ];
-    for (const filePath of candidates) {
-      if (fs.existsSync(filePath)) {
-        res.status(200).send(fs.readFileSync(filePath, 'utf8'));
-        return;
-      }
-    }
-    res.status(200).send(ASSET_LINKS_FALLBACK);
-  });
-
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
@@ -648,7 +614,7 @@ export class ErrorOverlay extends BaseHTMLElement {}
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath, {dotfiles: 'allow'}));
+    app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distPath, 'index.html');
       if (fs.existsSync(indexFile)) {

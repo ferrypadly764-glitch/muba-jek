@@ -51,6 +51,10 @@ import {
   photoAuth,
   photoDb,
 } from '../firebase';
+import {
+  prioritizeAndSerializeCandidates,
+  sanitizeSdpForFirestore,
+} from './webrtc';
 
 export const MERCHANT_AMOEBA_DOC_ID = 'Amoeba Resto & Coffee';
 export const MERCHANT_INFINITY_DOC_ID = 'Infinity Chicken';
@@ -3845,35 +3849,9 @@ export async function withdrawDriverWalletInFirestore(
 
 export function serializeIceCandidatesForFirestore(
   candidates: RTCIceCandidateInit[],
-  maxChars = 5000,
+  maxChars = 4900,
 ): string {
-  const compact = candidates
-    .filter((c) => Boolean(c && c.candidate))
-    .map((c) => ({
-      candidate: c.candidate,
-      sdpMid: c.sdpMid ?? null,
-      sdpMLineIndex: c.sdpMLineIndex ?? null,
-    }));
-  while (compact.length > 0) {
-    const json = JSON.stringify(compact);
-    if (json.length <= maxChars) return json;
-    compact.pop();
-  }
-  return '[]';
-}
-
-export function fitSdpWithinFirestoreLimit(sdp: string, maxChars = 5000): string {
-  if (sdp.length <= maxChars) return sdp;
-  const lines = sdp.split(/\r?\n/);
-  const filtered = lines.filter(
-    (line) =>
-      !line.startsWith('a=extmap:') &&
-      !line.startsWith('a=rtcp-fb:') &&
-      !line.startsWith('a=ssrc:'),
-  );
-  const compacted = filtered.join('\r\n');
-  if (compacted.length <= maxChars) return compacted;
-  return compacted.slice(0, maxChars);
+  return prioritizeAndSerializeCandidates(candidates, maxChars);
 }
 
 export async function createOrderCallSignalInFirestore(params: {
@@ -3885,6 +3863,7 @@ export async function createOrderCallSignalInFirestore(params: {
   callType: 'video' | 'voice';
   offerSdp: string;
   callerCandidates: RTCIceCandidateInit[];
+  callSessionId?: string;
 }): Promise<string | null> {
   if (
     !params.orderId ||
@@ -3897,11 +3876,14 @@ export async function createOrderCallSignalInFirestore(params: {
   }
 
   const callId = `call-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const callSessionId = `cs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const safeOfferSdp = fitSdpWithinFirestoreLimit(params.offerSdp, 5000);
-  const safeCandidatesJson = serializeIceCandidatesForFirestore(
+  const callSessionId =
+    params.callSessionId && params.callSessionId.trim()
+      ? params.callSessionId.trim().slice(0, 120)
+      : `cs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const safeOfferSdp = sanitizeSdpForFirestore(params.offerSdp, 4900);
+  const safeCandidatesJson = prioritizeAndSerializeCandidates(
     params.callerCandidates,
-    5000,
+    4900,
   );
 
   try {
@@ -3944,7 +3926,7 @@ export async function updateCallerCandidatesInFirestore(
   if (!orderId || !callId || isFirestoreWriteQuotaTripped()) return;
   try {
     await updateDoc(doc(db, 'orders', orderId, 'calls', callId), {
-      callerCandidatesJson: serializeIceCandidatesForFirestore(candidates, 5000),
+      callerCandidatesJson: prioritizeAndSerializeCandidates(candidates, 4900),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -3965,10 +3947,10 @@ export async function answerOrderCallSignalInFirestore(params: {
   if (!params.orderId || !params.callId || isFirestoreWriteQuotaTripped()) {
     return;
   }
-  const safeAnswerSdp = fitSdpWithinFirestoreLimit(params.answerSdp, 5000);
-  const safeCandidatesJson = serializeIceCandidatesForFirestore(
+  const safeAnswerSdp = sanitizeSdpForFirestore(params.answerSdp, 4900);
+  const safeCandidatesJson = prioritizeAndSerializeCandidates(
     params.calleeCandidates,
-    5000,
+    4900,
   );
   try {
     await updateDoc(doc(db, 'orders', params.orderId, 'calls', params.callId), {
@@ -3995,7 +3977,7 @@ export async function updateCalleeCandidatesInFirestore(
   if (!orderId || !callId || isFirestoreWriteQuotaTripped()) return;
   try {
     await updateDoc(doc(db, 'orders', orderId, 'calls', callId), {
-      calleeCandidatesJson: serializeIceCandidatesForFirestore(candidates, 5000),
+      calleeCandidatesJson: prioritizeAndSerializeCandidates(candidates, 4900),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

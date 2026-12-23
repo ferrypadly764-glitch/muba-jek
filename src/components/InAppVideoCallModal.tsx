@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {doc, onSnapshot} from 'firebase/firestore';
 import {
   CheckCircle2,
   Loader2,
@@ -8,11 +8,15 @@ import {
   PhoneCall,
   PhoneIncoming,
   PhoneOff,
+  RefreshCw,
   ShieldCheck,
+  User,
   Video,
   VideoOff,
   X,
 } from 'lucide-react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {db} from '../firebase';
 import {
   answerOrderCallSignalInFirestore,
   createOrderCallSignalInFirestore,
@@ -20,6 +24,13 @@ import {
   updateCalleeCandidatesInFirestore,
   updateCallerCandidatesInFirestore,
 } from '../services/firebaseService';
+import {
+  applyCompactCodecPreferences,
+  parseIceCandidatesJson,
+  requestCameraAndMicSafe,
+  VC_RTC_CONFIGURATION,
+  waitForTurnOrIceGathering,
+} from '../services/webrtc';
 import {ActiveOrder, AppRole, OrderCallSignal} from '../types/muba';
 import {MUBA_LOGO_SRC} from './MubaLogo';
 
@@ -48,50 +59,26 @@ type CallUiPhase =
   | 'ended'
   | 'error';
 
-const RTC_CONFIGURATION: RTCConfiguration = {
-  iceServers: [
-    {urls: 'stun:stun.l.google.com:19302'},
-    {urls: 'stun:stun1.l.google.com:19302'},
-  ],
-};
+type DebugStatusText =
+  | 'Menunggu lawan...'
+  | 'Menghubungi TURN...'
+  | 'Tersambung'
+  | 'Panggilan Berakhir'
+  | 'Jaringan tidak stabil, coba lagi';
 
-function parseIceCandidatesJson(raw?: string): RTCIceCandidateInit[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is RTCIceCandidateInit =>
-        Boolean(item) && typeof item.candidate === 'string',
-    );
-  } catch {
-    return [];
-  }
+interface LiveOrderVcInfo {
+  orderId: string;
+  driverId: string;
+  driverFullName: string;
+  driverPhotoUrl: string;
+  customerId: string;
+  customerName: string;
+  restaurantName: string;
 }
 
-async function waitForIceGatheringBrief(
-  pc: RTCPeerConnection,
-  timeoutMs = 1600,
-): Promise<void> {
-  if (pc.iceGatheringState === 'complete') return;
-  await new Promise<void>((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      pc.removeEventListener('icegatheringstatechange', onStateChange);
-      window.clearTimeout(timer);
-      resolve();
-    };
-    const onStateChange = () => {
-      if (pc.iceGatheringState === 'complete') {
-        finish();
-      }
-    };
-    const timer = window.setTimeout(finish, timeoutMs);
-    pc.addEventListener('icegatheringstatechange', onStateChange);
-  });
-}
+const MAX_ICE_RETRIES = 3;
+const CONNECTION_TIMEOUT_MS = 10000;
+const RETRY_DELAY_MS = 3000;
 
 export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
   isOpen,
@@ -115,30 +102,57 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const activeCallIdRef = useRef<string | null>(null);
+  const activeSessionKeyRef = useRef<string>('');
+  const remoteSignalStatusRef = useRef<'ringing' | 'connected' | 'ended'>('ringing');
   const isCallerRef = useRef<boolean>(false);
+  const callModeRef = useRef<'video' | 'voice'>('video');
+
   const localCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-  const addedRemoteCandidatesRef = useRef<Set<string>>(new Set());
+  const pendingRemoteCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const addedRemoteCandidateKeysRef = useRef<Set<string>>(new Set());
+
   const candidateFlushTimerRef = useRef<number | null>(null);
+  const connectWatchdogTimerRef = useRef<number | null>(null);
+  const retryDelayTimerRef = useRef<number | null>(null);
+  const retryCountRef = useRef<number>(0);
+  const isRetryingRef = useRef<boolean>(false);
   const phaseRef = useRef<CallUiPhase>('idle');
 
   const [phase, setPhase] = useState<CallUiPhase>('idle');
   const [callMode, setCallMode] = useState<'video' | 'voice'>('video');
+  const [lastRequestedMode, setLastRequestedMode] = useState<'video' | 'voice'>('video');
   const [micMuted, setMicMuted] = useState(false);
   const [camMuted, setCamMuted] = useState(false);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
   const [confirmedNote, setConfirmedNote] = useState(false);
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const [debugStatus, setDebugStatus] = useState<DebugStatusText>('Menunggu lawan...');
   const [statusMessage, setStatusMessage] = useState(
-    'Pilih Video Call atau Voice Call untuk menghubungi lawan bicara secara langsung (P2P).',
+    'Pilih Video Call atau Voice Call untuk menghubungi lawan bicara secara langsung (STUN + TURN).',
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [liveOrderInfo, setLiveOrderInfo] = useState<LiveOrderVcInfo | null>(null);
 
   const updatePhase = useCallback((next: CallUiPhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
 
+  const clearConnectionTimers = useCallback(() => {
+    if (connectWatchdogTimerRef.current !== null) {
+      window.clearTimeout(connectWatchdogTimerRef.current);
+      connectWatchdogTimerRef.current = null;
+    }
+    if (retryDelayTimerRef.current !== null) {
+      window.clearTimeout(retryDelayTimerRef.current);
+      retryDelayTimerRef.current = null;
+    }
+  }, []);
+
   const cleanupPeerResources = useCallback(() => {
+    clearConnectionTimers();
     if (candidateFlushTimerRef.current !== null) {
       window.clearTimeout(candidateFlushTimerRef.current);
       candidateFlushTimerRef.current = null;
@@ -185,11 +199,96 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       remoteAudioRef.current.srcObject = null;
     }
     localCandidatesRef.current = [];
-    addedRemoteCandidatesRef.current = new Set();
+    pendingRemoteCandidatesRef.current = [];
+    addedRemoteCandidateKeysRef.current = new Set();
     activeCallIdRef.current = null;
+    activeSessionKeyRef.current = '';
+    remoteSignalStatusRef.current = 'ringing';
     isCallerRef.current = false;
+    isRetryingRef.current = false;
+    retryCountRef.current = 0;
+    setRetryAttempt(0);
     setHasRemoteVideo(false);
-  }, []);
+  }, [clearConnectionTimers]);
+
+  // Subscribe real-time 100% live from Firestore orders/{orderId} (READ ONLY — never writes to orders/{orderId})
+  useEffect(() => {
+    if (!isOpen || !order?.id) {
+      setLiveOrderInfo(null);
+      return;
+    }
+
+    const unsubOrder = onSnapshot(
+      doc(db, 'orders', order.id),
+      (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const pickup = (d.pickupLocation || {}) as {name?: string};
+        setLiveOrderInfo({
+          orderId: String(d.orderId || d.id || order.id),
+          driverId: String(d.driverUid || d.driverId || order.driverUid || ''),
+          driverFullName: String(
+            d.driverFullName ||
+              d.driverName ||
+              d.driverNama ||
+              order.driverFullName ||
+              order.driverName ||
+              'Driver MUBA',
+          ),
+          driverPhotoUrl: String(
+            d.driverPhotoUrl || order.driverPhotoUrl || '',
+          ),
+          customerId: String(d.customerUid || d.customerId || order.customerUid || ''),
+          customerName: String(
+            d.customerName ||
+              d.customerNama ||
+              order.customerName ||
+              'Customer MUBA',
+          ),
+          restaurantName: String(
+            pickup.name ||
+              d.restaurantName ||
+              order.pickupLocation?.name ||
+              'Resto MUBA',
+          ),
+        });
+      },
+      () => {
+        // Fallback smoothly to order prop if snapshot briefly unavailable
+      },
+    );
+
+    return () => unsubOrder();
+  }, [
+    isOpen,
+    order?.id,
+    order?.driverUid,
+    order?.driverFullName,
+    order?.driverName,
+    order?.driverPhotoUrl,
+    order?.customerUid,
+    order?.customerName,
+    order?.pickupLocation?.name,
+  ]);
+
+  const resolvedOrderId = liveOrderInfo?.orderId || order?.id || '';
+  const resolvedDriverName =
+    liveOrderInfo?.driverFullName ||
+    order?.driverFullName ||
+    order?.driverName ||
+    (currentRole === AppRole.DRIVER ? localUserName : counterpartName);
+  const resolvedDriverPhoto =
+    liveOrderInfo?.driverPhotoUrl || order?.driverPhotoUrl || '';
+  const resolvedCustomerName =
+    liveOrderInfo?.customerName ||
+    order?.customerName ||
+    (currentRole === AppRole.CUSTOMER ? localUserName : counterpartName);
+  const resolvedRestaurantName =
+    liveOrderInfo?.restaurantName || order?.pickupLocation?.name || 'Resto MUBA';
+  const resolvedCounterpartName =
+    currentRole === AppRole.DRIVER ? resolvedCustomerName : resolvedDriverName;
+  const resolvedLocalName =
+    currentRole === AppRole.DRIVER ? resolvedDriverName : resolvedCustomerName;
 
   const attachLocalStream = useCallback((stream: MediaStream) => {
     localStreamRef.current = stream;
@@ -224,32 +323,66 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
     setHasRemoteVideo(videoActive || event.track.kind === 'video');
   }, []);
 
-  const addRemoteIceCandidates = useCallback(
+  const drainPendingRemoteCandidates = useCallback(async (pc: RTCPeerConnection) => {
+    if (!pc.remoteDescription || pendingRemoteCandidatesRef.current.length === 0) {
+      return;
+    }
+    const queue = [...pendingRemoteCandidatesRef.current];
+    pendingRemoteCandidatesRef.current = [];
+
+    for (const c of queue) {
+      const key = `${c.candidate}|${c.sdpMid ?? ''}|${c.sdpMLineIndex ?? ''}`;
+      if (addedRemoteCandidateKeysRef.current.has(key)) continue;
+      addedRemoteCandidateKeysRef.current.add(key);
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } catch {
+        // Ignore incompatible single candidate while continuing others
+      }
+    }
+  }, []);
+
+  const queueOrAddRemoteIceCandidates = useCallback(
     async (pc: RTCPeerConnection, rawJson?: string) => {
       const candidates = parseIceCandidatesJson(rawJson);
       for (const c of candidates) {
         const key = `${c.candidate}|${c.sdpMid ?? ''}|${c.sdpMLineIndex ?? ''}`;
-        if (addedRemoteCandidatesRef.current.has(key)) continue;
-        addedRemoteCandidatesRef.current.add(key);
+        if (addedRemoteCandidateKeysRef.current.has(key)) continue;
+
+        if (!pc.remoteDescription) {
+          const alreadyPending = pendingRemoteCandidatesRef.current.some(
+            (p) =>
+              `${p.candidate}|${p.sdpMid ?? ''}|${p.sdpMLineIndex ?? ''}` === key,
+          );
+          if (!alreadyPending) {
+            pendingRemoteCandidatesRef.current.push(c);
+          }
+          continue;
+        }
+
+        addedRemoteCandidateKeysRef.current.add(key);
         try {
           await pc.addIceCandidate(new RTCIceCandidate(c));
         } catch {
-          // Ignore incompatible candidate
+          // Ignore single incompatible candidate
         }
       }
     },
     [],
   );
 
-  const scheduleLateCandidateFlush = useCallback(
-    (orderId: string, callId: string, asCaller: boolean) => {
+  const scheduleCandidateFlush = useCallback(
+    (orderId: string, asCaller: boolean) => {
       if (candidateFlushTimerRef.current !== null) return;
       candidateFlushTimerRef.current = window.setTimeout(() => {
         candidateFlushTimerRef.current = null;
-        const pc = pcRef.current;
-        if (!pc || pc.iceConnectionState === 'connected') return;
-        if (localCandidatesRef.current.length === 0) return;
+        const callId = activeCallIdRef.current;
+        if (!callId || localCandidatesRef.current.length === 0) return;
+        if (remoteSignalStatusRef.current === 'ended') return;
+
         if (asCaller) {
+          // Existing firestore.rules permit caller candidate updates only while status == 'ringing'
+          if (remoteSignalStatusRef.current !== 'ringing') return;
           void updateCallerCandidatesInFirestore(
             orderId,
             callId,
@@ -262,10 +395,53 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
             localCandidatesRef.current,
           );
         }
-      }, 1100);
+      }, 250);
     },
     [],
   );
+
+  const triggerIceRestartRetryRef = useRef<(() => void) | null>(null);
+
+  const armConnectionTimeoutWatchdog = useCallback(() => {
+    clearConnectionTimers();
+    connectWatchdogTimerRef.current = window.setTimeout(() => {
+      connectWatchdogTimerRef.current = null;
+      const pc = pcRef.current;
+      if (!pc) return;
+      if (
+        phaseRef.current === 'connected' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      ) {
+        return;
+      }
+
+      if (retryCountRef.current >= MAX_ICE_RETRIES) {
+        setDebugStatus('Jaringan tidak stabil, coba lagi');
+        setErrorMessage('Jaringan tidak stabil, coba lagi');
+        updatePhase('error');
+        return;
+      }
+
+      setDebugStatus('Menghubungi TURN...');
+      setStatusMessage(
+        `Menghubungi TURN... mencoba ulang koneksi (${retryCountRef.current + 1}/${MAX_ICE_RETRIES})`,
+      );
+
+      if (isCallerRef.current && !isRetryingRef.current) {
+        isRetryingRef.current = true;
+        retryDelayTimerRef.current = window.setTimeout(() => {
+          retryDelayTimerRef.current = null;
+          triggerIceRestartRetryRef.current?.();
+        }, RETRY_DELAY_MS);
+      } else if (!isCallerRef.current) {
+        // Callee also counts attempts and waits for caller's ICE restart offer; if still stuck after retries, surface retry button
+        retryCountRef.current += 1;
+        setRetryAttempt(retryCountRef.current);
+        armConnectionTimeoutWatchdog();
+      }
+    }, CONNECTION_TIMEOUT_MS);
+  }, [clearConnectionTimers, updatePhase]);
 
   const wirePeerEvents = useCallback(
     (pc: RTCPeerConnection, orderId: string, asCaller: boolean) => {
@@ -278,76 +454,189 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
         const init = event.candidate.toJSON();
         localCandidatesRef.current.push(init);
         if (activeCallIdRef.current) {
-          scheduleLateCandidateFlush(
-            orderId,
-            activeCallIdRef.current,
-            asCaller,
-          );
+          scheduleCandidateFlush(orderId, asCaller);
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        const iceState = pc.iceConnectionState;
+        if (iceState === 'connected' || iceState === 'completed') {
+          clearConnectionTimers();
+          isRetryingRef.current = false;
+          retryCountRef.current = 0;
+          setRetryAttempt(0);
+          setErrorMessage(null);
+          updatePhase('connected');
+          setDebugStatus('Tersambung');
+          setStatusMessage('Tersambung via WebRTC (STUN/TURN)');
+        } else if (iceState === 'checking') {
+          if (phaseRef.current !== 'connected') {
+            updatePhase('connecting');
+            setDebugStatus('Menghubungi TURN...');
+            setStatusMessage('Menghubungi TURN & mencocokkan jalur jaringan...');
+          }
+        } else if (iceState === 'failed' || iceState === 'disconnected') {
+          if (phaseRef.current === 'ended' || phaseRef.current === 'idle') return;
+          setDebugStatus('Menghubungi TURN...');
+          if (
+            isCallerRef.current &&
+            !isRetryingRef.current &&
+            retryCountRef.current < MAX_ICE_RETRIES
+          ) {
+            isRetryingRef.current = true;
+            clearConnectionTimers();
+            setStatusMessage(
+              `Koneksi terganggu, menghubungi TURN (${retryCountRef.current + 1}/${MAX_ICE_RETRIES})...`,
+            );
+            retryDelayTimerRef.current = window.setTimeout(() => {
+              retryDelayTimerRef.current = null;
+              triggerIceRestartRetryRef.current?.();
+            }, RETRY_DELAY_MS);
+          } else if (
+            iceState === 'failed' &&
+            retryCountRef.current >= MAX_ICE_RETRIES
+          ) {
+            clearConnectionTimers();
+            setDebugStatus('Jaringan tidak stabil, coba lagi');
+            setErrorMessage('Jaringan tidak stabil, coba lagi');
+            updatePhase('error');
+          }
         }
       };
 
       pc.onconnectionstatechange = () => {
         const state = pc.connectionState;
         if (state === 'connected') {
+          clearConnectionTimers();
+          isRetryingRef.current = false;
+          retryCountRef.current = 0;
+          setRetryAttempt(0);
+          setErrorMessage(null);
           updatePhase('connected');
-          setStatusMessage('Terhubung langsung (WebRTC Peer-to-Peer)');
+          setDebugStatus('Tersambung');
+          setStatusMessage('Tersambung via WebRTC (STUN/TURN)');
         } else if (state === 'connecting') {
           if (phaseRef.current !== 'connected') {
             updatePhase('connecting');
-            setStatusMessage('Menyambungkan jalur Peer-to-Peer...');
+            setDebugStatus('Menghubungi TURN...');
           }
         } else if (state === 'failed') {
-          setErrorMessage(
-            'Koneksi P2P gagal menembus jaringan. Coba tutup dan mulai ulang panggilan.',
-          );
-        }
-      };
-
-      pc.oniceconnectionstatechange = () => {
-        if (
-          pc.iceConnectionState === 'connected' ||
-          pc.iceConnectionState === 'completed'
-        ) {
-          updatePhase('connected');
-          setStatusMessage('Terhubung langsung (WebRTC Peer-to-Peer)');
+          if (retryCountRef.current >= MAX_ICE_RETRIES) {
+            clearConnectionTimers();
+            setDebugStatus('Jaringan tidak stabil, coba lagi');
+            setErrorMessage('Jaringan tidak stabil, coba lagi');
+            updatePhase('error');
+          }
         }
       };
     },
-    [attachRemoteTrack, scheduleLateCandidateFlush, updatePhase],
+    [attachRemoteTrack, clearConnectionTimers, scheduleCandidateFlush, updatePhase],
   );
 
-  const requestUserMediaSafe = useCallback(
-    async (
-      requestedMode: 'video' | 'voice',
-    ): Promise<{stream: MediaStream; actualMode: 'video' | 'voice'}> => {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error(
-          'Browser atau perangkat Anda tidak mendukung akses mikrofon/kamera WebRTC.',
-        );
+  const performCallerIceRestart = useCallback(async () => {
+    const pc = pcRef.current;
+    if (!pc || !order?.id || !currentUid) {
+      isRetryingRef.current = false;
+      return;
+    }
+
+    const nextRetry = retryCountRef.current + 1;
+    if (nextRetry > MAX_ICE_RETRIES) {
+      isRetryingRef.current = false;
+      setDebugStatus('Jaringan tidak stabil, coba lagi');
+      setErrorMessage('Jaringan tidak stabil, coba lagi');
+      updatePhase('error');
+      return;
+    }
+
+    retryCountRef.current = nextRetry;
+    setRetryAttempt(nextRetry);
+    setDebugStatus('Menghubungi TURN...');
+    setStatusMessage(
+      `Menghubungi TURN... restart jalur ICE (${nextRetry}/${MAX_ICE_RETRIES})`,
+    );
+
+    const calleeUid =
+      currentRole === AppRole.CUSTOMER
+        ? liveOrderInfo?.driverId || order.driverUid || ''
+        : liveOrderInfo?.customerId || order.customerUid || '';
+
+    if (!calleeUid || calleeUid === currentUid) {
+      isRetryingRef.current = false;
+      return;
+    }
+
+    try {
+      localCandidatesRef.current = [];
+      pendingRemoteCandidatesRef.current = [];
+      addedRemoteCandidateKeysRef.current = new Set();
+
+      if (typeof pc.restartIce === 'function') {
+        pc.restartIce();
       }
-      if (requestedMode === 'voice') {
-        const audioStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: false,
-        });
-        return {stream: audioStream, actualMode: 'voice'};
+      const restartOffer = await pc.createOffer({
+        iceRestart: true,
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: callModeRef.current === 'video',
+      });
+      await pc.setLocalDescription(restartOffer);
+      await waitForTurnOrIceGathering(pc, localCandidatesRef, 2400);
+
+      const localSdp = pc.localDescription?.sdp || restartOffer.sdp || '';
+      const callerRole: 'CUSTOMER' | 'DRIVER' =
+        currentRole === AppRole.DRIVER ? 'DRIVER' : 'CUSTOMER';
+
+      const nextCallId = await createOrderCallSignalInFirestore({
+        orderId: order.id,
+        callerUid: currentUid,
+        callerRole,
+        callerName: resolvedLocalName,
+        calleeUid,
+        callType: callModeRef.current,
+        offerSdp: localSdp,
+        callerCandidates: localCandidatesRef.current,
+        callSessionId: activeSessionKeyRef.current || undefined,
+      });
+
+      if (!nextCallId) {
+        throw new Error('Gagal mengirim ulang sinyal TURN ke Firestore.');
       }
-      try {
-        const avStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: {facingMode: 'user'},
-        });
-        return {stream: avStream, actualMode: 'video'};
-      } catch {
-        const fallbackAudio = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: false,
-        });
-        return {stream: fallbackAudio, actualMode: 'voice'};
+
+      activeCallIdRef.current = nextCallId;
+      remoteSignalStatusRef.current = 'ringing';
+      isRetryingRef.current = false;
+      armConnectionTimeoutWatchdog();
+    } catch {
+      isRetryingRef.current = false;
+      if (retryCountRef.current >= MAX_ICE_RETRIES) {
+        setDebugStatus('Jaringan tidak stabil, coba lagi');
+        setErrorMessage('Jaringan tidak stabil, coba lagi');
+        updatePhase('error');
+      } else {
+        retryDelayTimerRef.current = window.setTimeout(() => {
+          retryDelayTimerRef.current = null;
+          triggerIceRestartRetryRef.current?.();
+        }, RETRY_DELAY_MS);
       }
-    },
-    [],
-  );
+    }
+  }, [
+    armConnectionTimeoutWatchdog,
+    currentRole,
+    currentUid,
+    liveOrderInfo?.customerId,
+    liveOrderInfo?.driverId,
+    order?.customerUid,
+    order?.driverUid,
+    order?.id,
+    resolvedLocalName,
+    updatePhase,
+  ]);
+
+  useEffect(() => {
+    triggerIceRestartRetryRef.current = () => {
+      void performCallerIceRestart();
+    };
+  }, [performCallerIceRestart]);
 
   const startOutgoingCall = useCallback(
     async (requestedMode: 'video' | 'voice') => {
@@ -355,11 +644,12 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
 
       const calleeUid =
         currentRole === AppRole.CUSTOMER
-          ? order.driverUid || ''
-          : order.customerUid || '';
+          ? liveOrderInfo?.driverId || order.driverUid || ''
+          : liveOrderInfo?.customerId || order.customerUid || '';
 
       if (!calleeUid) {
         updatePhase('error');
+        setDebugStatus('Menunggu lawan...');
         setErrorMessage(
           'Driver belum terhubung ke order ini. Tunggu driver menerima order.',
         );
@@ -375,121 +665,164 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       }
 
       cleanupPeerResources();
+      setLastRequestedMode(requestedMode);
       setErrorMessage(null);
       updatePhase('starting');
+      setDebugStatus('Menunggu lawan...');
       setStatusMessage(
         requestedMode === 'video'
-          ? 'Meminta izin kamera & mikrofon...'
-          : 'Meminta izin mikrofon...',
+          ? 'Meminta izin Kamera & Mic...'
+          : 'Meminta izin Mic...',
       );
 
       try {
-        const {stream, actualMode} = await requestUserMediaSafe(requestedMode);
+        const {stream, actualMode} = await requestCameraAndMicSafe(requestedMode);
+        callModeRef.current = actualMode;
         setCallMode(actualMode);
         setMicMuted(false);
         setCamMuted(actualMode === 'voice');
         attachLocalStream(stream);
 
-        const pc = new RTCPeerConnection(RTC_CONFIGURATION);
+        const pc = new RTCPeerConnection(VC_RTC_CONFIGURATION);
         pcRef.current = pc;
         isCallerRef.current = true;
         localCandidatesRef.current = [];
-        addedRemoteCandidatesRef.current = new Set();
+        pendingRemoteCandidatesRef.current = [];
+        addedRemoteCandidateKeysRef.current = new Set();
 
         stream.getTracks().forEach((track) => {
           pc.addTrack(track, stream);
         });
+        applyCompactCodecPreferences(pc);
         wirePeerEvents(pc, order.id, true);
 
-        setStatusMessage('Membuat sinyal WebRTC offer...');
+        setDebugStatus('Menghubungi TURN...');
+        setStatusMessage('Menyiapkan jalur STUN/TURN & offer WebRTC...');
+
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: actualMode === 'video',
         });
         await pc.setLocalDescription(offer);
-        await waitForIceGatheringBrief(pc, 1600);
+        await waitForTurnOrIceGathering(pc, localCandidatesRef, 2400);
 
         const localSdp = pc.localDescription?.sdp || offer.sdp || '';
         const callerRole: 'CUSTOMER' | 'DRIVER' =
           currentRole === AppRole.DRIVER ? 'DRIVER' : 'CUSTOMER';
+        const sessionKey = `cs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        activeSessionKeyRef.current = sessionKey;
 
         const createdCallId = await createOrderCallSignalInFirestore({
           orderId: order.id,
           callerUid: currentUid,
           callerRole,
-          callerName: localUserName,
+          callerName: resolvedLocalName,
           calleeUid,
           callType: actualMode,
           offerSdp: localSdp,
           callerCandidates: localCandidatesRef.current,
+          callSessionId: sessionKey,
         });
 
         if (!createdCallId) {
           throw new Error(
-            'Gagal menyimpan sinyal panggilan ke Firestore (periksa koneksi atau kuota).',
+            'Gagal menyimpan sinyal panggilan ke Firestore (periksa koneksi atau aturan akses).',
           );
         }
 
         activeCallIdRef.current = createdCallId;
+        remoteSignalStatusRef.current = 'ringing';
         updatePhase('ringing');
-        setStatusMessage(`Memanggil ${counterpartName}... menunggu jawaban`);
+        setDebugStatus('Menunggu lawan...');
+        setStatusMessage(`Memanggil ${resolvedCounterpartName}...`);
       } catch (err) {
         cleanupPeerResources();
         updatePhase('error');
-        setErrorMessage(
+        const msg =
           err instanceof Error
             ? err.message
-            : 'Gagal mengakses kamera/mikrofon atau membuat panggilan.',
-        );
+            : 'Izinkan Kamera & Mic di browser untuk VC';
+        setErrorMessage(msg);
+        if (msg.includes('Izinkan Kamera')) {
+          setDebugStatus('Menunggu lawan...');
+        } else {
+          setDebugStatus('Jaringan tidak stabil, coba lagi');
+        }
       }
     },
     [
       attachLocalStream,
       cleanupPeerResources,
-      counterpartName,
       currentRole,
       currentUid,
       hasActiveOrder,
-      localUserName,
+      liveOrderInfo?.customerId,
+      liveOrderInfo?.driverId,
       order,
-      requestUserMediaSafe,
+      resolvedCounterpartName,
+      resolvedLocalName,
       updatePhase,
       wirePeerEvents,
     ],
   );
 
   const answerIncomingCall = useCallback(
-    async (signal: OrderCallSignal) => {
+    async (signal: OrderCallSignal, isAutoRestartOffer = false) => {
       if (!order || !hasActiveOrder || !currentUid) return;
-      cleanupPeerResources();
+
+      const canReuseActiveMedia =
+        isAutoRestartOffer &&
+        pcRef.current !== null &&
+        localStreamRef.current !== null;
+
+      if (!canReuseActiveMedia) {
+        cleanupPeerResources();
+        retryCountRef.current = 0;
+        setRetryAttempt(0);
+      } else {
+        clearConnectionTimers();
+      }
+
       setErrorMessage(null);
       updatePhase('connecting');
+      setDebugStatus('Menghubungi TURN...');
       setStatusMessage(
-        signal.callType === 'video'
-          ? 'Mengaktifkan kamera & mikrofon untuk menjawab...'
-          : 'Mengaktifkan mikrofon untuk menjawab Voice Call...',
+        isAutoRestartOffer
+          ? 'Menghubungi TURN... menyambung ulang jalur P2P'
+          : signal.callType === 'video'
+            ? 'Mengaktifkan Kamera & Mic untuk menjawab...'
+            : 'Mengaktifkan Mic untuk menjawab Voice Call...',
       );
 
       try {
-        const {stream, actualMode} = await requestUserMediaSafe(
-          signal.callType,
-        );
-        setCallMode(actualMode);
-        setMicMuted(false);
-        setCamMuted(actualMode === 'voice');
-        attachLocalStream(stream);
+        let pc = pcRef.current;
+        if (!canReuseActiveMedia || !pc) {
+          const {stream, actualMode} = await requestCameraAndMicSafe(
+            signal.callType,
+          );
+          callModeRef.current = actualMode;
+          setLastRequestedMode(actualMode);
+          setCallMode(actualMode);
+          setMicMuted(false);
+          setCamMuted(actualMode === 'voice');
+          attachLocalStream(stream);
 
-        const pc = new RTCPeerConnection(RTC_CONFIGURATION);
-        pcRef.current = pc;
+          pc = new RTCPeerConnection(VC_RTC_CONFIGURATION);
+          pcRef.current = pc;
+          stream.getTracks().forEach((track) => {
+            pc!.addTrack(track, stream);
+          });
+          applyCompactCodecPreferences(pc);
+          wirePeerEvents(pc, order.id, false);
+        }
+
         isCallerRef.current = false;
         activeCallIdRef.current = signal.id;
+        activeSessionKeyRef.current = signal.callSessionId || signal.id;
+        remoteSignalStatusRef.current = 'connected';
         localCandidatesRef.current = [];
-        addedRemoteCandidatesRef.current = new Set();
-
-        stream.getTracks().forEach((track) => {
-          pc.addTrack(track, stream);
-        });
-        wirePeerEvents(pc, order.id, false);
+        pendingRemoteCandidatesRef.current = [];
+        addedRemoteCandidateKeysRef.current = new Set();
 
         await pc.setRemoteDescription(
           new RTCSessionDescription({
@@ -497,11 +830,12 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
             sdp: signal.offerSdp,
           }),
         );
-        await addRemoteIceCandidates(pc, signal.callerCandidatesJson);
+        await queueOrAddRemoteIceCandidates(pc, signal.callerCandidatesJson);
+        await drainPendingRemoteCandidates(pc);
 
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await waitForIceGatheringBrief(pc, 1600);
+        await waitForTurnOrIceGathering(pc, localCandidatesRef, 2400);
 
         const localSdp = pc.localDescription?.sdp || answer.sdp || '';
         await answerOrderCallSignalInFirestore({
@@ -511,25 +845,30 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
           calleeCandidates: localCandidatesRef.current,
         });
 
-        setStatusMessage('Menyambungkan suara & video P2P...');
+        setDebugStatus('Menghubungi TURN...');
+        setStatusMessage('Menghubungi TURN & menyambungkan suara/video...');
+        armConnectionTimeoutWatchdog();
       } catch (err) {
         cleanupPeerResources();
         updatePhase('error');
-        setErrorMessage(
+        const msg =
           err instanceof Error
             ? err.message
-            : 'Gagal menjawab panggilan WebRTC.',
-        );
+            : 'Izinkan Kamera & Mic di browser untuk VC';
+        setErrorMessage(msg);
+        setDebugStatus('Jaringan tidak stabil, coba lagi');
       }
     },
     [
-      addRemoteIceCandidates,
+      armConnectionTimeoutWatchdog,
       attachLocalStream,
       cleanupPeerResources,
+      clearConnectionTimers,
       currentUid,
+      drainPendingRemoteCandidates,
       hasActiveOrder,
       order,
-      requestUserMediaSafe,
+      queueOrAddRemoteIceCandidates,
       updatePhase,
       wirePeerEvents,
     ],
@@ -545,7 +884,9 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       void endOrderCallSignalInFirestore(order.id, targetCallId, currentUid);
     }
     cleanupPeerResources();
-    updatePhase('idle');
+    updatePhase('ended');
+    setDebugStatus('Panggilan Berakhir');
+    setStatusMessage('Panggilan Berakhir');
     onClose();
   }, [
     activeCallSignal,
@@ -578,30 +919,42 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       setMicMuted(false);
       setCamMuted(false);
       setErrorMessage(null);
+      setDebugStatus('Menunggu lawan...');
       setStatusMessage(
-        'Pilih Video Call atau Voice Call untuk menghubungi lawan bicara secara langsung (P2P).',
+        'Pilih Video Call atau Voice Call untuk menghubungi lawan bicara secara langsung (STUN + TURN).',
       );
     }
   }, [isOpen, hasActiveOrder, cleanupPeerResources, updatePhase]);
 
-  // React to incoming Firestore WebRTC signaling updates
+  // React to real-time Firestore WebRTC signaling updates
   useEffect(() => {
     if (!isOpen || !order || !hasActiveOrder || !activeCallSignal) return;
 
     const trackedId = activeCallIdRef.current;
 
-    // 1. Incoming ringing call from counterpart while modal is idle
+    // 1. Incoming ringing offer OR Caller ICE-restart offer while modal is open
     if (
       activeCallSignal.status === 'ringing' &&
       activeCallSignal.calleeUid === currentUid &&
-      !trackedId
+      activeCallSignal.id !== trackedId
     ) {
+      const isRestartForActiveSession =
+        Boolean(trackedId) &&
+        Boolean(activeSessionKeyRef.current) &&
+        activeCallSignal.callSessionId === activeSessionKeyRef.current &&
+        (phaseRef.current === 'connecting' ||
+          phaseRef.current === 'connected' ||
+          phaseRef.current === 'ringing');
+
       setCallMode(activeCallSignal.callType);
-      if (autoAnswerOnOpen) {
-        onAutoAnswerHandled?.();
-        void answerIncomingCall(activeCallSignal);
-      } else {
+      callModeRef.current = activeCallSignal.callType;
+
+      if (autoAnswerOnOpen || isRestartForActiveSession) {
+        if (autoAnswerOnOpen) onAutoAnswerHandled?.();
+        void answerIncomingCall(activeCallSignal, isRestartForActiveSession);
+      } else if (!trackedId) {
         updatePhase('incoming');
+        setDebugStatus('Menunggu lawan...');
         setStatusMessage(
           `Panggilan ${
             activeCallSignal.callType === 'video' ? 'Video' : 'Suara'
@@ -611,16 +964,20 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       return;
     }
 
-    // 2. Active call signaling updates for our tracked callId
+    // 2. Active call signaling updates for tracked callId
     if (!trackedId || activeCallSignal.id !== trackedId) return;
+
+    remoteSignalStatusRef.current = activeCallSignal.status;
 
     if (activeCallSignal.status === 'ended') {
       cleanupPeerResources();
       updatePhase('ended');
+      setDebugStatus('Panggilan Berakhir');
+      setErrorMessage(null);
       setStatusMessage(
         activeCallSignal.endedByUid === currentUid
-          ? 'Panggilan diakhiri.'
-          : `${counterpartName} mengakhiri panggilan.`,
+          ? 'Panggilan Berakhir'
+          : `Panggilan Berakhir (${resolvedCounterpartName} menutup panggilan)`,
       );
       return;
     }
@@ -630,9 +987,16 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
 
     // Caller receives SDP answer + callee ICE candidates
     if (isCallerRef.current && activeCallSignal.answerSdp) {
-      if (!pc.currentRemoteDescription) {
+      const needsAnswerApplied =
+        !pc.currentRemoteDescription ||
+        pc.signalingState === 'have-local-offer';
+
+      if (needsAnswerApplied) {
         updatePhase('connecting');
-        setStatusMessage('Panggilan dijawab! Menyambungkan P2P...');
+        setDebugStatus('Menghubungi TURN...');
+        setStatusMessage('Panggilan diangkat! Menghubungi TURN...');
+        armConnectionTimeoutWatchdog();
+
         void pc
           .setRemoteDescription(
             new RTCSessionDescription({
@@ -640,31 +1004,46 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
               sdp: activeCallSignal.answerSdp,
             }),
           )
-          .then(() =>
-            addRemoteIceCandidates(pc, activeCallSignal.calleeCandidatesJson),
-          )
-          .catch(() => {});
+          .then(async () => {
+            await queueOrAddRemoteIceCandidates(
+              pc,
+              activeCallSignal.calleeCandidatesJson,
+            );
+            await drainPendingRemoteCandidates(pc);
+          })
+          .catch(() => {
+            setDebugStatus('Jaringan tidak stabil, coba lagi');
+            setErrorMessage('Jaringan tidak stabil, coba lagi');
+          });
       } else {
-        void addRemoteIceCandidates(pc, activeCallSignal.calleeCandidatesJson);
+        void queueOrAddRemoteIceCandidates(
+          pc,
+          activeCallSignal.calleeCandidatesJson,
+        );
       }
     }
 
     // Callee receives late caller ICE candidates
     if (!isCallerRef.current && activeCallSignal.callerCandidatesJson) {
-      void addRemoteIceCandidates(pc, activeCallSignal.callerCandidatesJson);
+      void queueOrAddRemoteIceCandidates(
+        pc,
+        activeCallSignal.callerCandidatesJson,
+      );
     }
   }, [
     activeCallSignal,
-    addRemoteIceCandidates,
     answerIncomingCall,
+    armConnectionTimeoutWatchdog,
     autoAnswerOnOpen,
     cleanupPeerResources,
-    counterpartName,
     currentUid,
+    drainPendingRemoteCandidates,
     hasActiveOrder,
     isOpen,
     onAutoAnswerHandled,
     order,
+    queueOrAddRemoteIceCandidates,
+    resolvedCounterpartName,
     updatePhase,
   ]);
 
@@ -701,6 +1080,17 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
     phase === 'connecting' ||
     phase === 'connected';
 
+  const debugPillClass =
+    debugStatus === 'Tersambung'
+      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+      : debugStatus === 'Menghubungi TURN...'
+        ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+        : debugStatus === 'Jaringan tidak stabil, coba lagi'
+          ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
+          : debugStatus === 'Panggilan Berakhir'
+            ? 'bg-slate-600/40 text-slate-200 border-slate-400/40'
+            : 'bg-teal-500/20 text-teal-200 border-teal-400/50';
+
   return (
     <div
       role="dialog"
@@ -708,7 +1098,6 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
       aria-label="Halaman Video & Voice Call WebRTC MUBA DELIVERY FOOD"
       className="fixed inset-0 z-50 bg-white text-slate-900 flex flex-col overflow-hidden"
     >
-      {/* Hidden audio element ensures Voice Call & Video Call remote audio always plays */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {/* Top Header — Putih & Hijau Tosca */}
@@ -732,11 +1121,11 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 mt-0.5">
               <span className="inline-flex items-center gap-1 font-semibold text-teal-700">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>WebRTC P2P · Order {order.id}</span>
+                <span>STUN + TURN · Order {resolvedOrderId}</span>
               </span>
               <span aria-hidden="true">·</span>
               <span className="truncate">
-                Lawan bicara: <strong>{counterpartName}</strong>
+                Lawan bicara: <strong>{resolvedCounterpartName}</strong>
               </span>
             </div>
           </div>
@@ -757,10 +1146,21 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
         </div>
       </header>
 
-      {/* Main Content: WebRTC Video/Voice Stage + Ringkasan Pesanan Aktif */}
+      {/* Main Content: WebRTC Stage + Info Live Driver & Customer */}
       <main className="flex-1 min-h-0 bg-slate-50 p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto lg:overflow-hidden">
-        {/* Stage WebRTC P2P */}
         <section className="lg:col-span-8 xl:col-span-9 relative bg-slate-900 border-2 border-teal-200 rounded-2xl overflow-hidden shadow-sm min-h-[380px] sm:min-h-[460px] lg:h-full flex flex-col items-center justify-center">
+          {/* Status Debug Kecil Selalu Terlihat */}
+          <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-2">
+            <span
+              className={`px-3 py-1 rounded-lg border text-[11px] font-extrabold backdrop-blur-xs ${debugPillClass}`}
+            >
+              Status: {debugStatus}
+              {retryAttempt > 0 && phase !== 'connected'
+                ? ` (${retryAttempt}/${MAX_ICE_RETRIES})`
+                : ''}
+            </span>
+          </div>
+
           {/* Remote Video */}
           <video
             ref={remoteVideoRef}
@@ -786,45 +1186,66 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
             }`}
           />
 
-          {/* Overlay State (Idle / Incoming / Ringing / Voice Mode / Ended / Error) */}
+          {/* Overlay State */}
           {(phase !== 'connected' ||
             callMode === 'voice' ||
             !hasRemoteVideo) && (
             <div className="relative z-10 w-full max-w-md mx-auto p-6 text-center space-y-4">
-              <div
-                className={`w-20 h-20 rounded-full mx-auto flex items-center justify-center border-2 ${
-                  phase === 'incoming'
-                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 animate-pulse'
-                    : phase === 'connected'
-                      ? 'bg-teal-500/20 border-teal-400 text-teal-300'
-                      : phase === 'error'
-                        ? 'bg-rose-500/20 border-rose-400 text-rose-300'
-                        : 'bg-teal-500/20 border-teal-400 text-teal-200'
-                }`}
-              >
-                {phase === 'starting' ||
-                phase === 'ringing' ||
-                phase === 'connecting' ? (
-                  <Loader2 className="w-9 h-9 animate-spin" />
-                ) : phase === 'incoming' ? (
-                  <PhoneIncoming className="w-9 h-9" />
-                ) : phase === 'connected' ? (
-                  <PhoneCall className="w-9 h-9" />
-                ) : (
-                  <Video className="w-9 h-9" />
-                )}
-              </div>
+              {currentRole === AppRole.CUSTOMER && resolvedDriverPhoto ? (
+                <img
+                  src={resolvedDriverPhoto}
+                  alt={resolvedDriverName}
+                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-teal-400 shadow-md"
+                />
+              ) : (
+                <div
+                  className={`w-20 h-20 rounded-full mx-auto flex items-center justify-center border-2 ${
+                    phase === 'incoming'
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 animate-pulse'
+                      : phase === 'connected'
+                        ? 'bg-teal-500/20 border-teal-400 text-teal-300'
+                        : phase === 'error'
+                          ? 'bg-rose-500/20 border-rose-400 text-rose-300'
+                          : 'bg-teal-500/20 border-teal-400 text-teal-200'
+                  }`}
+                >
+                  {phase === 'starting' ||
+                  phase === 'ringing' ||
+                  phase === 'connecting' ? (
+                    <Loader2 className="w-9 h-9 animate-spin" />
+                  ) : phase === 'incoming' ? (
+                    <PhoneIncoming className="w-9 h-9" />
+                  ) : phase === 'connected' ? (
+                    <PhoneCall className="w-9 h-9" />
+                  ) : (
+                    <Video className="w-9 h-9" />
+                  )}
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <p className="font-display text-lg sm:text-xl font-extrabold text-white">
-                  {counterpartName}
+                  {resolvedCounterpartName}
                 </p>
                 <p className="text-xs sm:text-sm text-slate-200">
                   {errorMessage || statusMessage}
                 </p>
               </div>
 
-              {(phase === 'idle' || phase === 'ended' || phase === 'error') && (
+              {phase === 'error' && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => void startOutgoingCall(lastRequestedMode)}
+                    className="min-h-[46px] px-5 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm rounded-xl inline-flex items-center gap-2 shadow-md transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Coba Lagi</span>
+                  </button>
+                </div>
+              )}
+
+              {(phase === 'idle' || phase === 'ended') && (
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                   <button
                     type="button"
@@ -869,25 +1290,53 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
           )}
         </section>
 
-        {/* Panel Samping Putih & Hijau Tosca: Konfirmasi Pesanan Aktif */}
+        {/* Panel Samping: Data Live Driver & Customer dari Firestore */}
         <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-sm lg:h-full lg:overflow-y-auto">
           <div className="space-y-4">
             <div className="pb-3 border-b border-slate-100">
               <p className="text-xs font-bold text-teal-700">
-                Konfirmasi Pesanan Aktif
+                Data Live Pesanan (Firestore)
               </p>
               <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
-                Order {order.id}
+                Order {resolvedOrderId}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Panggilan peer-to-peer terenkripsi langsung antara{' '}
-                {localUserName} &amp; {counterpartName}.
+                {resolvedLocalName} ↔ {resolvedCounterpartName}
               </p>
+            </div>
+
+            {/* Identitas Live Driver & Customer */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs">
+              <div className="flex items-center gap-2.5">
+                {resolvedDriverPhoto ? (
+                  <img
+                    src={resolvedDriverPhoto}
+                    alt={resolvedDriverName}
+                    className="w-10 h-10 rounded-full object-cover border border-teal-300 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                    <User className="w-5 h-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-teal-700">Driver</p>
+                  <p className="font-bold text-slate-900 truncate">
+                    {resolvedDriverName}
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-slate-200">
+                <p className="text-[11px] font-bold text-slate-600">Customer</p>
+                <p className="font-bold text-slate-900 truncate">
+                  {resolvedCustomerName}
+                </p>
+              </div>
             </div>
 
             <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-3 space-y-2 text-xs">
               <p className="font-bold text-teal-900">Daftar Menu Dipesan</p>
-              <ul className="space-y-1.5 max-h-40 overflow-y-auto">
+              <ul className="space-y-1.5 max-h-36 overflow-y-auto">
                 {order.items.map((item) => (
                   <li
                     key={item.food.id}
@@ -906,7 +1355,7 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
               <div>
                 <p className="font-bold text-slate-900">Warung / Penjemputan</p>
                 <p className="text-teal-800 font-semibold">
-                  {order.pickupLocation.name}
+                  {resolvedRestaurantName}
                 </p>
                 <p className="text-slate-500">{order.pickupLocation.address}</p>
               </div>
@@ -943,7 +1392,7 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
         </aside>
       </main>
 
-      {/* Bottom Control Bar — Putih & Hijau Tosca */}
+      {/* Bottom Control Bar */}
       <footer className="px-4 sm:px-6 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-center gap-3 shrink-0">
         <button
           type="button"
@@ -955,11 +1404,7 @@ export const InAppVideoCallModal: React.FC<InAppVideoCallModalProps> = ({
               : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'
           }`}
         >
-          {micMuted ? (
-            <MicOff className="w-4 h-4" />
-          ) : (
-            <Mic className="w-4 h-4" />
-          )}
+          {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           <span>{micMuted ? 'Nyalakan Mic' : 'Matikan Mic'}</span>
         </button>
 

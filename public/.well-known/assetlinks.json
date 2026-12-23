@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.muba_food.twa",
+      "sha256_cert_fingerprints": [
+        "44:5C:CA:D7:BB:F2:07:5D:8B:75:75:AD:A0:86:D8:52:34:0C:CB:BB:0E:34:33:A9:87:C9:FB:50:0C:34:39:F8"
+      ]
+    }
+  }
+]
